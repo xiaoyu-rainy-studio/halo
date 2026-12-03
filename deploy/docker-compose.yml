@@ -1,0 +1,30 @@
+# 服务器路径：/opt/halo/docker-compose.yml
+# 站点相关配置放在同目录 .env（不入库）：
+#   HALO_DB_PASSWORD=...
+#   HALO_EXTERNAL_URL=https://your.domain
+services:
+  halo:
+    # 由 GitHub Actions（.github/workflows/deploy-blog.yaml）构建并推送到 GHCR
+    image: ${HALO_IMAGE:-ghcr.io/xiaoyu-rainy-studio/halo:latest}
+    container_name: halo
+    restart: unless-stopped
+    # 宿主机 MySQL 只监听 127.0.0.1，用 host 网络直连；Halo 也只监听本机，由 nginx 反代
+    network_mode: host
+    volumes:
+      - /opt/halo/data:/root/.halo2
+    environment:
+      JVM_OPTS: "-Xms256m -Xmx512m -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8090/actuator/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    command:
+      - --server.address=127.0.0.1
+      - --server.port=8090
+      - --spring.r2dbc.url=r2dbc:pool:mysql://127.0.0.1:3306/halo
+      - --spring.r2dbc.username=halo
+      - --spring.r2dbc.password=${HALO_DB_PASSWORD}
+      - --spring.sql.init.platform=mysql
+      - --halo.external-url=${HALO_EXTERNAL_URL}
